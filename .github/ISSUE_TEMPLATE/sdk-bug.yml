@@ -1,0 +1,34 @@
+name: SDK bug
+description: Report a reproducible JavaScript or React SDK problem
+title: "[SDK] "
+body:
+  - type: markdown
+    attributes:
+      value: Remove API keys, tokens, targeting identifiers and customer data before posting.
+  - type: input
+    id: versions
+    attributes:
+      label: SDK packages and versions
+      placeholder: "@fujiflag/react 0.4.0 and @fujiflag/js 0.4.0"
+    validations:
+      required: true
+  - type: input
+    id: runtime
+    attributes:
+      label: Browser, Node.js, React and framework versions
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps or minimal example
+      description: Use a placeholder read key and a fictional user.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and observed behavior
+      description: Include any relevant sanitized error messages.
+    validations:
+      required: true

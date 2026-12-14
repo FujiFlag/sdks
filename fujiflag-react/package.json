@@ -1,0 +1,69 @@
+{
+  "name": "@fujiflag/react",
+  "version": "0.4.0",
+  "description": "React hooks and components for FujiFlag feature flags, experiments and surveys.",
+  "main": "./dist/index.js",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.mjs",
+      "require": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "pretest": "npm --prefix ../fujiflag-js run build",
+    "test": "vitest run",
+    "test:type-check": "tsc --noEmit -p tsconfig.test.json",
+    "type-check": "tsc --noEmit",
+    "prepublishOnly": "npm run build"
+  },
+  "keywords": [
+    "feature-flags",
+    "feature-toggles",
+    "react",
+    "typescript",
+    "fujiflag"
+  ],
+  "author": "FujiFlag",
+  "license": "MIT",
+  "peerDependencies": {
+    "react": ">=16.14.0"
+  },
+  "devDependencies": {
+    "@fujiflag/js": "file:../fujiflag-js",
+    "@types/react": "^18.2.0",
+    "@types/react-test-renderer": "^18.3.1",
+    "@typescript-eslint/eslint-plugin": "^6.0.0",
+    "@typescript-eslint/parser": "^6.0.0",
+    "eslint": "^8.0.0",
+    "react": "^18.2.0",
+    "react-test-renderer": "^18.3.1",
+    "tsup": "^8.0.0",
+    "typescript": "^5.0.0",
+    "vitest": "^4.1.9"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/FujiFlag/sdks.git",
+    "directory": "fujiflag-react"
+  },
+  "bugs": {
+    "url": "https://github.com/FujiFlag/sdks/issues"
+  },
+  "homepage": "https://github.com/FujiFlag/sdks/tree/main/fujiflag-react#readme",
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "@fujiflag/js": "^0.4.0"
+  }
+}

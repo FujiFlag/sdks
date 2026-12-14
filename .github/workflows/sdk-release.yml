@@ -1,0 +1,88 @@
+name: SDK checks and npm releases
+on:
+  pull_request:
+    paths:
+      - 'fujiflag-js/**'
+      - 'fujiflag-react/**'
+      - '.github/sdk-smoke.mjs'
+      - '.github/workflows/sdk-release.yml'
+  push:
+    branches: [main]
+    tags: ['sdk-js-v*', 'sdk-react-v*']
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [22, 24]
+        react: [18, 19]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Check both SDKs and pack release candidates
+        run: |
+          mkdir packs
+          for sdk in fujiflag-js fujiflag-react; do
+            (
+              cd "$sdk"
+              npm ci
+              npm run type-check
+              npm run test:type-check
+              npm test
+              npm run build
+              npm pack --pack-destination ../packs
+            )
+          done
+      - name: Install and test tarballs in a consumer project
+        run: |
+          mkdir consumer
+          cp .github/sdk-smoke.mjs consumer/
+          cd consumer
+          echo '{"private":true}' > package.json
+          npm install --ignore-scripts ../packs/*.tgz react@${{ matrix.react }} react-dom@${{ matrix.react }} react-test-renderer@${{ matrix.react }}
+          node sdk-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: startsWith(github.ref, 'refs/tags/') && matrix.node == 24 && matrix.react == 19
+        with:
+          name: sdk-packages
+          path: packs/*.tgz
+          if-no-files-found: error
+
+  publish:
+    needs: check
+    if: github.repository == 'FujiFlag/sdks' && startsWith(github.ref, 'refs/tags/sdk-')
+    environment: npm
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          name: sdk-packages
+      - name: Publish the tested package matching the release tag
+        shell: bash
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^sdk-(js|react)-v([0-9]+\.[0-9]+\.[0-9]+)$ ]] || exit 1
+          sdk="${BASH_REMATCH[1]}"
+          version="${BASH_REMATCH[2]}"
+          file="fujiflag-$sdk-$version.tgz"
+          test -f "$file"
+          tar -xOf "$file" package/package.json > package.json
+          test "$(node -p 'require("./package.json").name')" = "@fujiflag/$sdk"
+          test "$(node -p 'require("./package.json").version')" = "$version"
+          if [[ "$sdk" == react ]]; then
+            range=$(node -p 'require("./package.json").dependencies["@fujiflag/js"]')
+            npm view "@fujiflag/js@$range" version
+          fi
+          npm publish "./$file" --access public --provenance --ignore-scripts

@@ -1,0 +1,66 @@
+{
+  "name": "@fujiflag/js",
+  "version": "0.4.0",
+  "description": "Use FujiFlag feature flags, experiments and surveys in browsers and Node.js.",
+  "main": "./dist/index.js",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.mjs",
+      "require": "./dist/index.js"
+    },
+    "./survey-renderer": {
+      "types": "./dist/survey-renderer.d.ts",
+      "import": "./dist/survey-renderer.mjs",
+      "require": "./dist/survey-renderer.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "test": "vitest run",
+    "test:type-check": "tsc --noEmit -p tsconfig.test.json",
+    "type-check": "tsc --noEmit",
+    "prepublishOnly": "npm run build"
+  },
+  "keywords": [
+    "feature-flags",
+    "feature-toggles",
+    "vanilla-js",
+    "javascript",
+    "typescript",
+    "fujiflag",
+    "browser",
+    "nodejs"
+  ],
+  "author": "FujiFlag",
+  "license": "MIT",
+  "devDependencies": {
+    "@typescript-eslint/eslint-plugin": "^6.0.0",
+    "@typescript-eslint/parser": "^6.0.0",
+    "eslint": "^8.0.0",
+    "happy-dom": "^21.0.4",
+    "tsup": "^8.0.0",
+    "typescript": "^5.0.0",
+    "vitest": "^4.1.9"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/FujiFlag/sdks.git",
+    "directory": "fujiflag-js"
+  },
+  "bugs": {
+    "url": "https://github.com/FujiFlag/sdks/issues"
+  },
+  "homepage": "https://github.com/FujiFlag/sdks/tree/main/fujiflag-js#readme",
+  "publishConfig": {
+    "access": "public"
+  }
+}
