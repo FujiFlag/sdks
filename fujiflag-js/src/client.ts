@@ -193,7 +193,14 @@ export class FujiFlagClient {
       },
       async (response) => {
         if (!response.ok) {
-          throw new PublicSurveyRequestError(response.status);
+          const body = response.status === 400 || response.status === 410
+            ? (await response.json().catch(() => null)) as { error?: unknown; message?: unknown } | null
+            : null;
+          throw new PublicSurveyRequestError(
+            response.status,
+            typeof body?.error === "string" ? body.error : undefined,
+            response.status === 410 && typeof body?.message === "string" ? body.message : undefined,
+          );
         }
         if (response.status === 204) return undefined as T;
         return response.json();
@@ -275,25 +282,32 @@ export class FujiFlagClient {
         : surveyOrId.publication_id;
     const answers = Array.isArray(publicationOrAnswers)
       ? publicationOrAnswers
-      : Array.isArray(answersOrOptions)
-        ? answersOrOptions
-        : [];
-    const options = Array.isArray(answersOrOptions)
-      ? explicitOptions
-      : answersOrOptions;
-    await this.publicRequest<void>(
-      `/api/public/surveys/${encodeURIComponent(id)}/responses`,
-      {
+      : Array.isArray(answersOrOptions) ? answersOrOptions : [];
+    const options = Array.isArray(answersOrOptions) ? explicitOptions : answersOrOptions;
+    const source = options?.shareSource ?? "sdk";
+    const endpoint = `/api/public/surveys/${encodeURIComponent(id)}/responses`;
+    const payload = {
+      ...(publicationId ? { publication_id: publicationId } : {}),
+      answers,
+    };
+    try {
+      await this.publicRequest<void>(endpoint, {
         method: "POST",
-        body: JSON.stringify({
-          ...(publicationId ? { publication_id: publicationId } : {}),
-          answers,
-          ...(options?.shareSource
-            ? { share_source: options.shareSource }
-            : {}),
-        }),
-      },
-    );
+        body: JSON.stringify({ ...payload, share_source: source }),
+      });
+    } catch (error) {
+      if (
+        source !== "sdk" ||
+        !(error instanceof PublicSurveyRequestError) ||
+        error.status !== 400 ||
+        error.apiError !== "Invalid share_source"
+      ) throw error;
+      // Older APIs reject the SDK source before storing the response.
+      await this.publicRequest<void>(endpoint, {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+    }
   }
 
   /** Create a browser-only runtime. Importing the SDK remains safe in SSR. */

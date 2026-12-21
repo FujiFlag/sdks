@@ -121,10 +121,9 @@ describe("survey presentation", () => {
       const { form, runtime } = await mount([question("one")], mode);
       if (mode === "single" || mode === "paged") {
         expect(form.querySelector('[role="progressbar"]')).not.toBeNull();
-        const row = form.querySelector('[data-fujiflag-survey-progress]')!.firstElementChild!;
-        expect(row.children[0].textContent).toBe("Question 1 of 1");
-        expect((row.children[1] as HTMLElement).hidden).toBe(mode === "single");
-        if (mode === "paged") expect(row.children[1].textContent).toBe("Page 1 of 1");
+        const strip = form.querySelector('[data-fujiflag-survey-progress]')!;
+        expect(strip.firstElementChild?.getAttribute("role")).toBe("progressbar");
+        expect(strip.lastElementChild?.textContent).toBe("1/1");
         enter(form, "one", "Done");
         expect(form.querySelector('[data-fujiflag-survey-progress]')!.textContent).not.toMatch(/\d+%/);
         expect(form.querySelector('[role="progressbar"]')!.getAttribute("aria-valuenow")).toBe("1");
@@ -224,17 +223,15 @@ describe("survey presentation", () => {
     ).toBe(true);
     next(form);
     expect(form.textContent).toContain("An answer is required");
-    expect(form.querySelector('[data-survey-required-error]')?.textContent).toBe("Some required questions are left unanswered.");
+    expect(form.textContent).not.toContain("Some required questions are left unanswered.");
     expect(form.querySelector('[data-question-id="first"] [data-question-error]')?.textContent).toBe("An answer is required.");
     expect(submit).not.toHaveBeenCalled();
     enter(form, "first", "Hello");
-    expect(form.querySelector<HTMLElement>('[data-survey-required-error]')!.hidden).toBe(true);
     next(form);
-    expect(form.textContent).toContain("Question 2 of 3");
+    expect(form.textContent).toContain("2/3");
     next(form);
-    expect(form.querySelector<HTMLElement>('[data-survey-required-error]')!.hidden).toBe(false);
+    expect(surveyShadow(form).activeElement).toBe(form.querySelector('[data-question-id="number"]'));
     enter(form, "number", "11");
-    expect(form.querySelector<HTMLElement>('[data-survey-required-error]')!.hidden).toBe(true);
     next(form);
     expect(form.textContent).toContain("less than or equal to 10");
     expect(submit).not.toHaveBeenCalled();
@@ -320,7 +317,7 @@ describe("survey presentation", () => {
       ),
     ).toHaveLength(2);
     next(form);
-    expect(form.textContent).toContain("Page 2 of 2");
+    expect(form.textContent).toContain("3/3");
     expect(
       Array.from(form.querySelectorAll("fieldset")).filter(
         (field) => !field.hidden,
@@ -664,50 +661,44 @@ it("identifies the triggering Likert statement beside each follow-up", async () 
 });
 
 
-it("shows the required-answer summary beside Submit with individual errors until all required answers are filled", async () => {
+it("focuses the first unanswered required question and displays individual errors", async () => {
   const { form, submit } = await mount([question("first"), question("second"), question("optional", "text", {}, false)], "all");
-  const summary = form.querySelector<HTMLElement>('[data-survey-required-error]')!;
   const firstMissing = form.querySelector<HTMLFieldSetElement>('[data-question-id="first"]')!;
   const firstScroll = vi.spyOn(firstMissing, "scrollIntoView");
   expect(form.querySelector('[role="progressbar"]')).toBeNull();
-  expect(summary.hidden).toBe(true);
   next(form);
   expect(surveyShadow(form).activeElement).toBe(firstMissing);
   expect(firstScroll).toHaveBeenCalledWith({ block: "start", behavior: "instant" });
   expect(surveyShadow(form).getElementById(firstMissing.getAttribute("aria-describedby")!)!.textContent).toBe("An answer is required.");
-  expect(summary.textContent).toBe("Some required questions are left unanswered.");
-  expect(summary.hidden).toBe(false);
-  expect(form.querySelector('button[type="submit"]')?.getAttribute("aria-describedby")).toBe(summary.id);
+  expect(form.textContent).not.toContain("Some required questions are left unanswered.");
   expect(Array.from(form.querySelectorAll<HTMLElement>('[data-question-error]')).filter((error) => !error.hidden)).toHaveLength(2);
   expect(submit).not.toHaveBeenCalled();
   enter(form, "first", "First");
-  expect(summary.hidden).toBe(false);
   next(form);
   expect(surveyShadow(form).activeElement).toBe(form.querySelector('[data-question-id="second"]'));
   enter(form, "second", "Second");
-  expect(summary.hidden).toBe(true);
   expect(form.querySelector('button[type="submit"]')?.hasAttribute("aria-describedby")).toBe(false);
   next(form);
   await vi.waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
 });
 
-it("clears the required-answer summary when branching skips an unanswered required question", async () => {
+it("clears the field error when branching skips an unanswered required question", async () => {
   const { form, submit } = await mount([
     question("route", "multiple_choice", { options: [{ id:"stay", label:"Stay" },{ id:"skip", label:"Skip" }], logic: { version:1, rules:[{ id:"route", condition:{ operator:"includes", value:"skip" }, action:"skip", targetKey:"last" }] } }),
     question("middle"), question("last", "text", { logicKey:"last" }, false),
   ], "all");
   form.querySelector<HTMLInputElement>('input[value="stay"]')!.click();
   next(form);
-  const summary = form.querySelector<HTMLElement>('[data-survey-required-error]')!;
-  expect(summary.hidden).toBe(false);
+  const error = form.querySelector<HTMLElement>('[data-question-id="middle"] [data-question-error]')!;
+  expect(error.hidden).toBe(false);
   form.querySelector<HTMLInputElement>('input[value="skip"]')!.click();
-  expect(summary.hidden).toBe(true);
+  expect(error.hidden).toBe(true);
   next(form);
   await vi.waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
   expect(submit.mock.calls[0][1]).toEqual([{ question_id:"route", value:"skip" }]);
 });
 
-it("groups unnumbered contacts above question 1, validates them on Next, and preserves them in submission", async () => {
+it("groups unnumbered contacts below progress, validates them on Next, and preserves them in submission", async () => {
   const { form, submit } = await mount([
     { ...question("name", "name"), title: "Name" },
     { ...question("email", "email"), title: "Email" },
@@ -717,9 +708,12 @@ it("groups unnumbered contacts above question 1, validates them on Next, and pre
   ]);
   const section = form.querySelector<HTMLElement>('section[aria-label="Contact information"]')!;
   expect(section.hidden).toBe(false);
+  const layout = Array.from(form.children);
+  const progress = form.querySelector('[data-fujiflag-survey-progress]')!;
+  expect(layout.indexOf(progress)).toBeLessThan(layout.indexOf(section));
   expect(section.querySelector("legend")!.textContent).toBe("Name *");
   expect(form.querySelector('[data-question-id="first"] legend')!.textContent).toBe("1. Question first *");
-  expect(form.textContent).toContain("Question 1 of 2");
+  expect(form.textContent).toContain("1/2");
   enter(form, "first", "Good");
   next(form);
   expect(section.hidden).toBe(false);
@@ -737,7 +731,7 @@ it("groups unnumbered contacts above question 1, validates them on Next, and pre
   enter(form, "address-country", "UK");
   next(form);
   expect(section.hidden).toBe(true);
-  expect(form.textContent).toContain("Question 2 of 2");
+  expect(form.textContent).toContain("2/2");
   back(form);
   expect(section.hidden).toBe(false);
   expect(form.querySelector<HTMLInputElement>('[name="email"]')!.value).toBe("ada@example.com");

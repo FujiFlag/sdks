@@ -114,14 +114,10 @@ export class SurveyRenderer {
     let showProgress = false;
     progressStrip.setAttribute("data-fujiflag-survey-progress", "");
     // Custom presentation inspired by UIArc's rounded, smoothly filled progress.
-    Object.assign(progressStrip.style, { position: "sticky", top: "0", zIndex: "20", padding: "10px 12px", marginBottom: "24px", border: "1px solid #e5e5e5", borderRadius: "12px", background: "#f5f5f5", boxShadow: "0 2px 8px -4px rgba(0,0,0,0.12)", color: "#374151" });
-    const progressRow = document.createElement("div");
-    Object.assign(progressRow.style, { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", marginBottom: "8px", fontSize: "12px", lineHeight: "16px", fontVariantNumeric: "tabular-nums" });
-    progressRow.setAttribute("aria-live", "polite");
-    const pageLabel = document.createElement("p");
-    Object.assign(pageLabel.style, { flexShrink: "0", color: "#6b7280", margin: "0" });
+    Object.assign(progressStrip.style, { position: "sticky", top: "0", zIndex: "20", marginBottom: "24px" });
     const progressLabel = document.createElement("p");
-    Object.assign(progressLabel.style, { minWidth: "0", fontWeight: "600", margin: "0" });
+    progressLabel.setAttribute("aria-live", "polite");
+    Object.assign(progressLabel.style, { margin: "4px 0 0", textAlign: "right", color: "#4b5563", fontSize: "12px", lineHeight: "16px", fontVariantNumeric: "tabular-nums" });
     const progress = document.createElement("div");
     progress.setAttribute("role", "progressbar");
     progress.setAttribute("aria-valuemin", "0");
@@ -134,8 +130,7 @@ export class SurveyRenderer {
     progressFill.setAttribute("aria-hidden", "true");
     Object.assign(progressFill.style, { height: "100%", width: "100%", transform: "translateX(-100%)", borderRadius: "inherit", background: "var(--survey-accent)", boxShadow: "inset 0 1px 0 rgba(255,255,255,0.25)" });
     progress.append(progressFill);
-    progressRow.append(progressLabel, pageLabel);
-    progressStrip.append(progressRow, progress);
+    progressStrip.append(progress, progressLabel);
     const contactSection = document.createElement("section");
     contactSection.setAttribute("aria-label", "Contact information");
     Object.assign(contactSection.style, { borderBottom: "1px solid #e5e7eb", paddingBottom: "16px", marginBottom: "16px" });
@@ -183,17 +178,11 @@ export class SurveyRenderer {
     submit.type = "submit";
     submit.className = "ff-survey-submit";
     navigation.append(back, submit);
-    const requiredSummary = document.createElement("p");
-    requiredSummary.dataset.surveyRequiredError = "true";
-    requiredSummary.id = `ff-survey-required-${Math.random().toString(36).slice(2)}`;
-    requiredSummary.setAttribute("role", "alert");
-    requiredSummary.hidden = true;
-    Object.assign(requiredSummary.style, { color: "#b91c1c", fontSize: "14px", textAlign: "right", margin: "8px 0 0" });
     const empty = document.createElement("p");
     empty.className = "ff-survey-empty";
     empty.textContent = "Add questions in Build to try your survey here.";
     empty.hidden = !preview || survey.questions.length > 0;
-    root.append(empty, error, navigation, requiredSummary, this.renderBranding());
+    root.append(empty, error, navigation, this.renderBranding());
     let page = 0;
     let completed = false;
     let submitting = false;
@@ -216,11 +205,6 @@ export class SurveyRenderer {
         if (message) field.setAttribute("aria-describedby", fieldError.id);
         else field.removeAttribute("aria-describedby");
       }
-      const missing = active.some((question) => validatedQuestions.has(question.id) && hasMissingRequiredAnswer(question, values[question.id]));
-      requiredSummary.textContent = missing ? "Some required questions are left unanswered." : "";
-      requiredSummary.hidden = !missing;
-      if (missing) submit.setAttribute("aria-describedby", requiredSummary.id);
-      else submit.removeAttribute("aria-describedby");
     };
     const clearSkippedField = (field: HTMLFieldSetElement) => {
       field.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input, textarea").forEach((input) => {
@@ -257,8 +241,6 @@ export class SurveyRenderer {
         }
       });
       back.hidden = page === 0;
-      pageLabel.hidden = survey.appearance.presentation_mode !== "paged";
-      pageLabel.textContent = `Page ${page + 1} of ${layout.totalPages}`;
       submit.disabled = submitting || !empty.hidden;
       submit.textContent = page < layout.totalPages - 1 ? "Next" : "Submit response";
       const state = getSurveyProgress(regular, values);
@@ -267,7 +249,8 @@ export class SurveyRenderer {
       const percentage = state.answered / Math.max(1, state.total) * 100;
       progress.setAttribute("aria-valuetext", `${state.answered} of ${state.total} answered`);
       progressFill.style.transform = `translateX(${percentage - 100}%)`;
-      progressLabel.textContent = `${layout.end - layout.start === 1 ? "Question" : "Questions"} ${layout.start + 1}${layout.end - layout.start > 1 ? `–${layout.end}` : ""} of ${state.total}`;
+      const progressText = `${layout.start + 1}/${state.total}`;
+      if (progressLabel.textContent !== progressText) progressLabel.textContent = progressText;
       updateValidation(values, active);
     };
     const showPage = (requested: number, focus = true) => {
@@ -385,7 +368,9 @@ export class SurveyRenderer {
           heading.textContent = "This survey is closed";
           heading.tabIndex = -1;
           const message = document.createElement("p");
-          message.textContent = "The response limit has been reached. Thank you for your interest.";
+          message.style.whiteSpace = "pre-wrap";
+          message.style.overflowWrap = "anywhere";
+          message.textContent = requestError.closedMessage || "The response limit has been reached. Thank you for your interest.";
           root.replaceChildren(...(closeControl ? [closeControl] : []), heading, message);
           heading.focus({ preventScroll: true });
           return;
@@ -410,9 +395,10 @@ export class SurveyRenderer {
       renderCompanyBrand(header);
       if (confirmation) renderCompanyBrand(confirmation, true);
       showProgress = appearance.presentation_mode === "single" || appearance.presentation_mode === "paged";
-      if (showProgress) contactSection.after(progressStrip);
+      progressStrip.style.background = appearance.background_color;
+      if (showProgress) contactSection.before(progressStrip);
       else progressStrip.remove();
-      root.style.setProperty("--survey-question-scroll-margin", showProgress ? "112px" : "16px");
+      root.style.setProperty("--survey-question-scroll-margin", showProgress ? "36px" : "16px");
       if (previous.presentation_mode !== appearance.presentation_mode || previous.questions_per_page !== appearance.questions_per_page) {
         page = 0;
         validatedQuestions.clear();

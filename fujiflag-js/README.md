@@ -55,7 +55,7 @@ Use a stable string for `targetingKey`. Other attributes can be strings, finite 
 | `maxRetries` | `2` | Additional read attempts, from 0 to 5 |
 | `eventTracking` | `false` | Request assignment receipts for experiment outcomes |
 
-Reads retry network failures, timeouts and HTTP 408, 500, 502, 503 and 504 responses. The delay starts at 200 ms and doubles each time. The SDK returns errors carrying a Retry-After header to the caller without retrying. Events and survey submissions are sent once.
+Reads retry network failures, timeouts and HTTP 408, 500, 502, 503 and 504 responses. The delay starts at 200 ms and doubles each time. The SDK returns errors carrying a Retry-After header to the caller without retrying. Events are sent once. Survey submissions are sent again only when an older API explicitly rejects SDK attribution before recording the response.
 
 ## Refresh flags
 
@@ -89,6 +89,14 @@ runtime.destroy();
 ```
 
 In a browser, use `runtime.mountSurvey(id, element)` for inline placement or `runtime.openSurvey(id)` for a manual overlay. To build your own form, fetch `getPublicSurvey(id)` and pass the returned survey to `submitPublicSurveyResponse(survey, answers)` to preserve its publication ID. The public endpoint receives no API key.
+
+Survey submissions are attributed to `sdk` by default. Pass a `shareSource` when the submission should be attributed to a different delivery channel.
+
+```js
+await client.submitPublicSurveyResponse(survey, answers, { shareSource: "email" });
+```
+
+If a survey closes, the SDK displays the configured closed-survey message. A custom form can read `closedMessage` from a `PublicSurveyRequestError` with status `410` when the API supplies a message.
 
 ## Compatibility
 

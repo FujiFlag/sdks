@@ -86,14 +86,18 @@ const overlaySurface = () =>
   overlay()!.querySelector<TestElement>("[data-fujiflag-survey-surface]")!;
 const overlayForm = () => overlaySurface().shadowRoot!.querySelector<TestForm>("form")!;
 const tick = (ms = 250) => vi.advanceTimersByTime(ms);
-it("replaces an in-progress form with a closed message when the cap is reached", async () => {
+it.each([
+  { scenario: "default message", message: undefined },
+  { scenario: "custom message", message: "Thank you for your interest.\nFeedback is now closed." },
+])("replaces an in-progress form after closure ($scenario)", async ({ message }) => {
   const state = setup([item()]);
-  state.submit.mockRejectedValue(new PublicSurveyRequestError(410));
+  state.submit.mockRejectedValue(new PublicSurveyRequestError(410, undefined, message));
   await state.runtime.loadSurveys({ autoDisplay: true });
   const form = overlayForm();
   form.dispatchEvent(new browser.Event("submit", { bubbles: true, cancelable: true }));
   await Promise.resolve(); await Promise.resolve();
   expect(form.textContent).toContain("This survey is closed");
+  expect(form.querySelector("p")?.textContent).toBe(message ?? "The response limit has been reached. Thank you for your interest.");
   expect(form.querySelector('button[type="submit"]')).toBeNull();
   expect(form.querySelector("[data-fujiflag-close]")).not.toBeNull();
   expect(browser.localStorage.length).toBe(0);
