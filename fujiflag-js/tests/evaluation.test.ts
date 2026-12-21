@@ -386,6 +386,7 @@ describe("survey response submission", () => {
     expect(JSON.parse(String(init.body))).toEqual({
       publication_id: survey.publication_id,
       answers: [{ question_id: "7", value: "Everything" }],
+      share_source: "sdk",
     });
     expect((init.headers as Record<string, string>)["x-api-key"]).toBeUndefined();
     await client.submitPublicSurveyResponse(survey, [
@@ -421,7 +422,44 @@ describe("survey response submission", () => {
     const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(JSON.parse(String(init.body))).toEqual({
       answers: [{ question_id: "7", value: "Legacy" }],
+      share_source: "sdk",
     });
+  });
+
+  it("includes the custom closed message in the SDK error", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ code: "SURVEY_CLOSING_DATE_REACHED", message: "We have enough feedback." }), { status: 410 }),
+    ));
+    const client = createFujiFlagClient({ apiKey: "ff-pk-test" });
+    await expect(client.getPublicSurvey("feedback")).rejects.toMatchObject({
+      status: 410,
+      closedMessage: "We have enough feedback.",
+    });
+  });
+
+  it("can submit to an older API that rejects SDK attribution", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ error: "Invalid share_source" }), { status: 400 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ id: 1 }), { status: 201 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ error: "Invalid answer" }), { status: 400 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const client = createFujiFlagClient({ apiKey: "ff-pk-test" });
+    const answers = [{ question_id: "7", value: "Legacy server" }];
+
+    await client.submitPublicSurveyResponse("feedback", "publication-id", answers);
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1].body))).toEqual({
+      publication_id: "publication-id",
+      answers,
+      share_source: "sdk",
+    });
+    expect(JSON.parse(String(fetchMock.mock.calls[1][1].body))).toEqual({
+      publication_id: "publication-id",
+      answers,
+    });
+    await expect(
+      client.submitPublicSurveyResponse("feedback", "publication-id", answers),
+    ).rejects.toMatchObject({ status: 400 });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 });
 

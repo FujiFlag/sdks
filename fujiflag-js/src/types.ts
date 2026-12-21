@@ -110,7 +110,7 @@ export interface SurveyResponseSubmission {
   share_source?: SurveyShareSource;
 }
 
-export type SurveyShareSource = "link" | "qr" | "email" | "embed";
+export type SurveyShareSource = "link" | "qr" | "email" | "embed" | "sdk";
 
 export interface SurveyDelivery {
   environment_id: number;
