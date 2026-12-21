@@ -424,3 +424,16 @@ describe("survey response submission", () => {
     });
   });
 });
+
+it("ignores inherited metadata and details for missing flags", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(
+    response({ constructor: false }, { missing: { reason: "SPLIT" } }),
+  ));
+  const client = createFujiFlagClient({ apiKey: "test" });
+  for (const key of ["constructor", "toString", "__proto__", "missing"]) {
+    await expect(client.getFlagEvaluation(key, true)).resolves.toEqual({
+      value: key !== "constructor",
+      detail: null,
+    });
+  }
+});

@@ -13,7 +13,7 @@ for sdk in fujiflag-js fujiflag-react; do
     npm ci &&
     npm run type-check &&
     npm run test:type-check &&
-    npm test &&
+    npm run coverage &&
     npm run build &&
     npm pack --dry-run
   ) || exit 1
@@ -34,6 +34,8 @@ The release workflow targets the public repository `FujiFlag/sdks`. Keep both SD
 
 ## Publish a stable release
 
-Update the package version and lockfile in a reviewed change. When React needs a newer JS API, update its dependency range and local lockfile. Merge to main and tag the reviewed commit using `sdk-js-vX.Y.Z` or `sdk-react-vX.Y.Z`. Push only that release tag. Release JS first and wait until it is available on npm before tagging React.
+Add a section to CHANGELOG.md headed `## @fujiflag/js X.Y.Z` or `## @fujiflag/react X.Y.Z`. Update the package version and lockfile in a reviewed change. When React needs a newer JS API, update its dependency range and local lockfile. Merge to main and tag the reviewed commit using `sdk-js-vX.Y.Z` or `sdk-react-vX.Y.Z`. Push only that release tag. Release JS first and wait until it is available on npm before tagging React.
 
 The checks install both tarballs on Node.js 22 and 24 with React 18 and 19. The publish job uses the tested tarball matching the tag. Approve the environment deployment if prompted. Verify the public package version and provenance on npm before announcing the release.
+
+The workflow creates a GitHub Release only after the public npm integrity matches the tested tarball. For the first publication, run `npm pack` after building and publish that exact tarball with `npm publish ./<filename>.tgz --access public`. Tag the same commit. A matching existing package skips publishing. If the bytes differ, the workflow stops for investigation.

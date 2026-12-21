@@ -18,12 +18,13 @@ export function useSurveyDeliveries(): SurveyDeliveriesResult {
   useEffect(() => {
     let active = true;
     if (!initialized) return () => { active = false; };
+    setSurveys([]);
+    setError(null);
     if (!client) {
       setLoading(false);
       setError(clientError || new Error("FujiFlag client not initialized"));
       return () => { active = false; };
     }
-    setSurveys([]);
     setLoading(true);
     client
       .getSurveyDeliveries()

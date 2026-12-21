@@ -45,7 +45,7 @@ export function FujiFlagSurveyHost({ surveyId }: { surveyId: string }) {
     return () => {
       active = false;
     };
-  }, [evaluationContextVersion, initialized, surveyId]);
+  }, [client, evaluationContextVersion, initialized, surveyId]);
 
   return <div ref={targetRef} data-fujiflag-survey={surveyId} />;
 }

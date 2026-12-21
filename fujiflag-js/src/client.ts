@@ -342,7 +342,9 @@ export class FujiFlagClient {
   ): Promise<FlagEvaluation<T>> {
     const response = await this.getEvaluation();
     const hasValue = Object.prototype.hasOwnProperty.call(response.flags, key);
-    const detail = response.details[key] as EvaluationDetail<T> | undefined;
+    const detail = hasValue && Object.prototype.hasOwnProperty.call(response.details, key)
+      ? (response.details[key] as EvaluationDetail<T>)
+      : null;
 
     return {
       value: hasValue ? (response.flags[key] as T | null) : fallback,

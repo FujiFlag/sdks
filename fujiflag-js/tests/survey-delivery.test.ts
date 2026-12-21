@@ -141,6 +141,25 @@ it("matches paths, URLs, prefixes and explicit query conditions", () => {
     matchesSurveyPage(page("//app.example.com/pricing"), browser.location.href),
   ).toBe(false);
 });
+it("matches regex paths and full URLs with queries, ignoring fragments", () => {
+  const path: SurveyPageTarget = {
+    type: "specific",
+    match: "regex",
+    url: "^/pricing/(team|enterprise)\\?plan=pro$",
+  };
+  expect(matchesSurveyPage(path, "https://app.example.com/pricing/team?plan=pro#details")).toBe(true);
+  expect(matchesSurveyPage(path, "https://app.example.com/pricing/team?plan=free")).toBe(false);
+  const fullUrl: SurveyPageTarget = {
+    type: "specific",
+    match: "regex",
+    url: "^https://app\\.example\\.com/pricing(?:[/?]|$)",
+  };
+  expect(matchesSurveyPage(fullUrl, "https://app.example.com/pricing?plan=pro")).toBe(true);
+  expect(matchesSurveyPage(fullUrl, "https://other.example.com/pricing")).toBe(false);
+  expect(matchesSurveyPage({ ...path, url: "[" }, browser.location.href)).toBe(false);
+  expect(matchesSurveyPage({ ...path, url: "^(?=/pricing)" }, browser.location.href)).toBe(false);
+  expect(matchesSurveyPage({ ...path, url: ".*" }, "file:///pricing")).toBe(false);
+});
 it("is opt-in and preserves explicit display", async () => {
   const { runtime } = setup([item()]);
   await runtime.loadSurveys();
@@ -159,7 +178,7 @@ it("filters page matches before priority and keeps popovers nonblocking", async 
   const { runtime } = setup([
     item("wrong", 99, { type: "specific", match: "exact", url: "/checkout" }),
     item("lower", 1),
-    item("winner", 10),
+    item("winner", 10, { type: "specific", match: "regex", url: "^/pricing$" }),
   ]);
   await runtime.loadSurveys({ autoDisplay: true });
   expect(overlay()!.getAttribute("data-fujiflag-survey-popover")).toBe(

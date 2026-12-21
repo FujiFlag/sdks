@@ -8,7 +8,7 @@ export type SurveyRuntimeOptions = { mountInline?: boolean; autoDisplay?: boolea
 const overlayLeases = new WeakMap<Document, () => void>();
 
 /**
- * A small dependency-free browser runtime for delivered surveys. It deliberately
+ * A browser runtime for delivered surveys. It deliberately
  * has no import-time DOM access, so applications can import the SDK during SSR.
  */
 export class WebSurveyRuntime {

@@ -34,6 +34,7 @@ export function useFlags(): FlagsResult {
       return;
     }
 
+    setFlags({});
     if (contextError) {
       setError(contextError);
       setLoading(false);

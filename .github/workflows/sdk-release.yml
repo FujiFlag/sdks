@@ -35,7 +35,7 @@ jobs:
               npm ci
               npm run type-check
               npm run test:type-check
-              npm test
+              npm run coverage
               npm run build
               npm pack --pack-destination ../packs
             )
@@ -85,4 +85,39 @@ jobs:
             range=$(node -p 'require("./package.json").dependencies["@fujiflag/js"]')
             npm view "@fujiflag/js@$range" version
           fi
-          npm publish "./$file" --access public --provenance --ignore-scripts
+          spec="@fujiflag/$sdk@$version"
+          expected="sha512-$(openssl dgst -sha512 -binary "$file" | openssl base64 -A)"
+          if ! npm view "$spec" dist.integrity > /dev/null; then
+            npm publish "./$file" --access public --provenance --ignore-scripts
+          fi
+          for delay in 0 5 10 20 40; do
+            sleep "$delay"
+            actual=$(npm view "$spec" dist.integrity --prefer-online) || continue
+            test "$actual" = "$expected" || exit 1
+            exit 0
+          done
+          exit 1
+
+  release:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Create the GitHub Release for the verified npm version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^sdk-(js|react)-v([0-9]+\.[0-9]+\.[0-9]+)$ ]] || exit 1
+          name="@fujiflag/${BASH_REMATCH[1]}"
+          version="${BASH_REMATCH[2]}"
+          awk -v heading="## $name $version" '
+            /^## / { if (found) exit; found = ($0 == heading); next }
+            found { print }
+          ' CHANGELOG.md > notes.md
+          test -s notes.md
+          printf '\n[View %s on npm](https://www.npmjs.com/package/%s/v/%s)\n' "$name" "$name" "$version" >> notes.md
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$name v$version" --notes-file notes.md

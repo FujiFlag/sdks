@@ -8,6 +8,7 @@ export default defineConfig({
   sourcemap: true,
   clean: true,
   treeshake: true,
+  noExternal: ["re2js"],
   minify: false,
   globalName: "FujiFlag",
   outExtension({ format }) {

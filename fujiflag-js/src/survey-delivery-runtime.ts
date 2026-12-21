@@ -1,4 +1,24 @@
+import { RE2JS } from "re2js";
 import type { DeliveredSurvey, SurveyPageTarget } from "./types";
+
+const surveyPagePatterns = new WeakMap<
+  SurveyPageTarget,
+  { source: string; expression: RE2JS | null }
+>();
+
+function compileSurveyPagePattern(page: Extract<SurveyPageTarget, { type: "specific" }>) {
+  const source = page.url.trim();
+  const cached = surveyPagePatterns.get(page);
+  if (cached?.source === source) return cached.expression;
+  let expression: RE2JS | null = null;
+  try {
+    if (source && source.length <= 2048) expression = RE2JS.compile(source);
+  } catch {
+    // An invalid pattern must never make the survey eligible.
+  }
+  surveyPagePatterns.set(page, { source, expression });
+  return expression;
+}
 
 /** Page targeting is local to SDK delivery; public links are unaffected. */
 export function matchesSurveyPage(
@@ -9,11 +29,18 @@ export function matchesSurveyPage(
   if (
     page.type !== "specific" ||
     !page.url ||
-    !["exact", "starts_with"].includes(page.match)
+    !["exact", "starts_with", "regex"].includes(page.match)
   )
     return false;
   try {
     const current = new URL(href);
+    if (page.match === "regex") {
+      if (!["http:", "https:"].includes(current.protocol)) return false;
+      const expression = compileSurveyPagePattern(page);
+      if (!expression) return false;
+      const path = current.pathname + current.search;
+      return expression.test(path) || expression.test(current.origin + path);
+    }
     const hasQuery = page.url.includes("?");
     let actual: string;
     let expected: string;

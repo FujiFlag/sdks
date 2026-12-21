@@ -60,7 +60,7 @@ export type SurveyDisplayMode = "link" | "inline" | "modal" | "popover";
 
 export type SurveyPageTarget =
   | { type: "all" }
-  | { type: "specific"; match: "exact" | "starts_with"; url: string };
+  | { type: "specific"; match: "exact" | "starts_with" | "regex"; url: string };
 
 export interface SurveyTrigger {
   type: "manual" | "page_load";

@@ -79,6 +79,8 @@ Enable `eventTracking` and set a stable `context.targetingKey`. After evaluating
 
 ## Display surveys
 
+Page targeting supports exact matches, prefixes and RE2 regular expressions. For example, `^/checkout(/|[?]|$)` matches the checkout page and its children. Regex rules check both the path with query string and the full HTTP(S) URL without the fragment. Invalid patterns never match.
+
 ```js
 const runtime = client.createSurveyRuntime();
 await runtime.loadSurveys({ autoDisplay: true });

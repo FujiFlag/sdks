@@ -453,3 +453,50 @@ it("updates mounted flags from a single poll even with caching disabled", async 
     vi.unstubAllGlobals();
   }
 });
+
+it("clears metadata when a poll removes a flag with a prototype name", async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal("fetch", vi.fn()
+    .mockResolvedValueOnce(response({ constructor: true }, { constructor: { reason: "SPLIT" } }))
+    .mockResolvedValue(response({})));
+  const observe = vi.fn();
+  let tree: ReactTestRenderer | undefined;
+  try {
+    tree = await render(
+      <FujiFlagProvider config={{ apiKey: "test", refreshInterval: 100 }}>
+        <FlagEvaluationProbe flagKey="constructor" fallback={false} observe={observe} />
+      </FujiFlagProvider>,
+    );
+    expect(observe).toHaveBeenLastCalledWith(expect.objectContaining({ value: true }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(100); });
+    expect(observe).toHaveBeenLastCalledWith(expect.objectContaining({ value: false, detail: null }));
+  } finally {
+    await act(async () => { tree?.unmount(); });
+    vi.useRealTimers();
+  }
+});
+
+it("uses the latest inline object fallback without fetching again", async () => {
+  const fetch = vi.fn().mockResolvedValue(response({}));
+  vi.stubGlobal("fetch", fetch);
+  let renders = 0;
+  function Probe({ color }: { color: string }) {
+    if (++renders > 12) throw new Error("unexpected render loop");
+    const { value } = useFlag("theme", { color });
+    return <span>{value?.color}</span>;
+  }
+  const app = (color: string) => (
+    <FujiFlagProvider config={{ apiKey: "test", cacheTTL: 0 }}>
+      <Probe color={color} />
+    </FujiFlagProvider>
+  );
+  const tree = await render(app("red"));
+  try {
+    expect(tree.root.findByType("span").children).toEqual(["red"]);
+    await act(async () => { tree.update(app("blue")); });
+    expect(tree.root.findByType("span").children).toEqual(["blue"]);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  } finally {
+    await act(async () => { tree.unmount(); });
+  }
+});

@@ -1,7 +1,11 @@
 import { useEffect, useState } from "react";
 import { useFujiFlagContext } from "../provider";
 import type { FlagEvaluationResult } from "../types";
-import type { EvaluationDetail, FlagValue } from "@fujiflag/js";
+import type {
+  EvaluationDetail,
+  EvaluationResponse,
+  FlagValue,
+} from "@fujiflag/js";
 
 /**
  * Fetch a flag value together with its targeting or experiment metadata.
@@ -16,14 +20,14 @@ export function useFlagEvaluation<T extends FlagValue = FlagValue>(
     error: contextError,
     evaluationContextVersion,
   } = useFujiFlagContext();
-  const [value, setValue] = useState<T | null>(null);
-  const [detail, setDetail] = useState<EvaluationDetail<T> | null>(null);
+  const [response, setResponse] = useState<EvaluationResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
 
   useEffect(() => {
     if (!initialized) return;
 
+    setResponse(null);
     if (contextError) {
       setError(contextError);
       setLoading(false);
@@ -43,10 +47,9 @@ export function useFlagEvaluation<T extends FlagValue = FlagValue>(
       try {
         setLoading(true);
         setError(null);
-        const evaluation = await client.getFlagEvaluation<T>(key, fallback);
+        const evaluation = await client.getEvaluation();
         if (!cancelled) {
-          setValue(evaluation.value);
-          setDetail(evaluation.detail);
+          setResponse(evaluation);
           setLoading(false);
         }
       } catch (err) {
@@ -62,14 +65,7 @@ export function useFlagEvaluation<T extends FlagValue = FlagValue>(
     fetchFlagEvaluation();
 
     const unsubscribe = client.onRefresh((response) => {
-      setValue(
-        Object.prototype.hasOwnProperty.call(response.flags, key)
-          ? (response.flags[key] as T)
-          : fallback,
-      );
-      setDetail(
-        (response.details[key] as EvaluationDetail<T> | undefined) ?? null,
-      );
+      setResponse(response);
       setError(null);
       setLoading(false);
     });
@@ -77,14 +73,18 @@ export function useFlagEvaluation<T extends FlagValue = FlagValue>(
       unsubscribe();
       cancelled = true;
     };
-  }, [
-    client,
-    key,
-    fallback,
-    initialized,
-    contextError,
-    evaluationContextVersion,
-  ]);
+  }, [client, key, initialized, contextError, evaluationContextVersion]);
 
-  return { value, detail, loading, error };
+  // Derive the fallback during render so inline object literals never retrigger a fetch.
+  if (!response) return { value: null, detail: null, loading, error };
+  const hasValue = Object.prototype.hasOwnProperty.call(response.flags, key);
+  return {
+    value: hasValue ? (response.flags[key] as T | null) : fallback,
+    detail:
+      hasValue && Object.prototype.hasOwnProperty.call(response.details, key)
+        ? (response.details[key] as EvaluationDetail<T>)
+        : null,
+    loading,
+    error,
+  };
 }
