@@ -55,9 +55,11 @@ jobs:
           path: packs/*.tgz
           if-no-files-found: error
 
-  publish:
+  stage:
     needs: check
     if: github.repository == 'FujiFlag/sdks' && startsWith(github.ref, 'refs/tags/sdk-')
+    outputs:
+      integrity: ${{ steps.candidate.outputs.integrity }}
     environment: npm
     runs-on: ubuntu-latest
     permissions:
@@ -67,10 +69,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: Install npm with staged publishing support
+        run: npm install --global npm@11.21.3 --ignore-scripts
       - uses: actions/download-artifact@v4
         with:
           name: sdk-packages
-      - name: Publish the tested package matching the release tag
+      - name: Stage the tested package matching the release tag
+        id: candidate
         shell: bash
         run: |
           [[ "$GITHUB_REF_NAME" =~ ^sdk-(js|react)-v([0-9]+\.[0-9]+\.[0-9]+)$ ]] || exit 1
@@ -85,21 +90,55 @@ jobs:
             range=$(node -p 'require("./package.json").dependencies["@fujiflag/js"]')
             npm view "@fujiflag/js@$range" version
           fi
-          spec="@fujiflag/$sdk@$version"
           expected="sha512-$(openssl dgst -sha512 -binary "$file" | openssl base64 -A)"
-          if ! npm view "$spec" dist.integrity > /dev/null; then
-            npm publish "./$file" --access public --provenance --ignore-scripts
-          fi
-          for delay in 0 5 10 20 40; do
-            sleep "$delay"
-            actual=$(npm view "$spec" dist.integrity --prefer-online) || continue
-            test "$actual" = "$expected" || exit 1
-            exit 0
+          echo "integrity=$expected" >> "$GITHUB_OUTPUT"
+          url="https://registry.npmjs.org/@fujiflag/$sdk/$version"
+          status=$(curl -sS --retry 3 -o metadata.json -w '%{http_code}' "$url")
+          case "$status" in
+            200) echo "Version already public. Checking integrity before release." ;;
+            404)
+              npm stage publish "./$file" --access public --provenance --ignore-scripts
+              {
+                echo "Review @fujiflag/$sdk@$version in npm Staged Packages and approve with 2FA."
+                echo "Expected SHA-1 for comparison with npm"
+                sha1sum "$file"
+                echo "After a timeout, use Re-run failed jobs once the version is public."
+              } >> "$GITHUB_STEP_SUMMARY"
+              ;;
+            *) echo "::error::Registry lookup returned HTTP $status"; exit 1 ;;
+          esac
+
+  verify:
+    needs: stage
+    runs-on: ubuntu-latest
+    permissions: {}
+    timeout-minutes: 35
+    steps:
+      - name: Wait for npm approval and verify public package integrity
+        env:
+          EXPECTED: ${{ needs.stage.outputs.integrity }}
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^sdk-(js|react)-v([0-9]+\.[0-9]+\.[0-9]+)$ ]] || exit 1
+          name="@fujiflag/${BASH_REMATCH[1]}"
+          version="${BASH_REMATCH[2]}"
+          test -n "$EXPECTED"
+          deadline=$((SECONDS + 1800))
+          while (( SECONDS < deadline )); do
+            if curl -fs --max-time 15 "https://registry.npmjs.org/$name/$version" -o metadata.json; then
+              if jq -e --arg name "$name" --arg version "$version" --arg hash "$EXPECTED" \
+                '.name == $name and .version == $version and .dist.integrity == $hash' metadata.json >/dev/null; then
+                exit 0
+              fi
+              echo "::error::Public npm metadata differs from the tested tarball."
+              exit 1
+            fi
+            sleep 30
           done
+          echo "::error::Check npm approval and registry availability, then select Re-run failed jobs."
           exit 1
 
   release:
-    needs: publish
+    needs: verify
     runs-on: ubuntu-latest
     permissions:
       contents: write
