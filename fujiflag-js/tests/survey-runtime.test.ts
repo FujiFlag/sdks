@@ -36,7 +36,7 @@ async function mount(
   mode: "all" | "single" | "paged" | "legacy" = "single",
   pageSize = 2,
   design: Partial<SurveyAppearance> = {},
-  deliveryMode: "inline" | "modal" = "inline",
+  deliveryMode: "inline" | "modal" | "popover" = "inline",
 ) {
   const survey: PublicSurvey = {
     version: 2,
@@ -75,7 +75,7 @@ async function mount(
   const target = browser.document.createElement("div");
   browser.document.body.append(target);
   let form: HTMLFormElement;
-  if (deliveryMode === "modal") {
+  if (deliveryMode !== "inline") {
     runtime.openSurvey("feedback");
     form = browser.document
       .querySelector("[data-fujiflag-survey-modal] [data-fujiflag-survey-surface]")!
@@ -132,7 +132,7 @@ describe("survey presentation", () => {
       runtime.destroy();
     }
   });
-  it("keeps the modal thank-you and FujiFlag introduction visible until Close", async () => {
+  it.each(["modal", "popover"] as const)("keeps the compact %s confirmation visible until Close", async (mode) => {
     const opener = browser.document.createElement("button");
     browser.document.body.append(opener);
     opener.focus();
@@ -141,7 +141,7 @@ describe("survey presentation", () => {
       "all",
       2,
       {},
-      "modal",
+      mode,
     );
     expect(form.querySelector('[aria-label="Discover FujiFlag"]')).toBeNull();
     next(form);
@@ -158,7 +158,9 @@ describe("survey presentation", () => {
     expect(link.href).toContain("utm_campaign=survey_thank_you");
     expect(link.rel).toBe("noopener noreferrer");
     expect(link.target).toBe("_blank");
-    expect(form.textContent).toContain("Better products start with listening");
+    expect(link.closest("footer")?.textContent).toContain("Made with");
+    expect(form.textContent).not.toContain("Better products start with listening");
+    expect(surveyShadow(form).activeElement?.textContent).toBe("Thank you!");
     form.querySelector<HTMLButtonElement>("[data-fujiflag-close]")!.click();
     expect(
       browser.document.querySelector("[data-fujiflag-survey-modal]"),
@@ -178,11 +180,13 @@ describe("survey presentation", () => {
     );
     expect(form.querySelector('[aria-label="Discover FujiFlag"]')).toBeNull();
     next(form);
-    await vi.waitFor(() =>
-      expect(
-        form.querySelector('[aria-label="Discover FujiFlag"]'),
-      ).not.toBeNull(),
-    );
+    await vi.waitFor(() => {
+      expect(form.textContent).toContain("Your response has been submitted.");
+      expect(form.querySelector('[aria-label="Discover FujiFlag"]')?.textContent)
+        .toContain("Made with");
+    });
+    expect(form.textContent).not.toContain("Better products start with listening");
+    expect(form.querySelector("[data-fujiflag-close]")).toBeNull();
     expect(submit).toHaveBeenCalledTimes(2);
   });
   it("applies saved branding visibility, text size, and responsive button settings", async () => {

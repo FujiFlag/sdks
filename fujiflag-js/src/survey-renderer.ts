@@ -70,7 +70,7 @@ export class SurveyRenderer {
       close.append(icon);
       root.append(close);
     }
-    const renderCompanyBrand = (target: HTMLElement, centered = false) => {
+    const renderCompanyBrand = (target: HTMLElement, compact = false) => {
       target.querySelector("[data-company-brand]")?.remove();
       if (survey.appearance.show_branding === false) return;
       const name = survey.appearance.company_name;
@@ -78,13 +78,23 @@ export class SurveyRenderer {
       if (!name && !logo) return;
       const brand = document.createElement("div");
       brand.dataset.companyBrand = "";
-      Object.assign(brand.style, { display: "flex", alignItems: "center", justifyContent: centered ? "center" : "flex-start", flexWrap: "wrap", gap: "12px", marginBottom: "16px" });
+      Object.assign(brand.style, {
+        display: "flex",
+        alignItems: "center",
+        flexWrap: "wrap",
+        gap: compact ? "8px" : "12px",
+        marginBottom: compact ? "12px" : "16px",
+      });
       if (logo && (/^https:\/\//.test(logo) || /^data:image\/(png|jpeg|webp);base64,/.test(logo))) {
         const image = document.createElement("img");
         image.src = logo;
         image.alt = name ? `${name} logo` : "Company logo";
         image.referrerPolicy = "no-referrer";
-        Object.assign(image.style, { maxHeight: "48px", maxWidth: "160px", objectFit: "contain" });
+        Object.assign(image.style, {
+          maxHeight: compact ? "20px" : "48px",
+          maxWidth: "160px",
+          objectFit: "contain",
+        });
         image.addEventListener("error", () => image.remove());
         brand.append(image);
       }
@@ -331,6 +341,7 @@ export class SurveyRenderer {
             submitting = false;
             submit.disabled = false;
             back.disabled = false;
+            confirmation = undefined;
             root.classList.remove("ff-survey-completed");
             if (overlay) root.setAttribute("aria-label", survey.survey.title);
             root.replaceChildren(...previousContent);
@@ -343,40 +354,37 @@ export class SurveyRenderer {
         if (closeControl) root.append(closeControl);
         if (overlay) root.setAttribute("aria-label", "Survey complete");
         confirmation = document.createElement("section");
-        Object.assign(confirmation.style, { margin: "32px 20px", padding: "32px 20px 20px", background: "#ffffff", border: "1px solid #e8ebe7", borderRadius: "20px", boxShadow: "0 12px 40px -24px rgba(36,51,40,0.22)" });
+        confirmation.className = "ff-survey-confirmation";
         renderCompanyBrand(confirmation, true);
+        const message = document.createElement("div");
+        message.className = "ff-survey-confirmation-message";
         const success = document.createElement("div");
+        success.className = "ff-survey-confirmation-icon";
         success.setAttribute("aria-hidden", "true");
-        Object.assign(success.style, { display: "flex", alignItems: "center", justifyContent: "center", width: "64px", height: "64px", margin: "0 auto 20px", background: "#edf6f0", color: "#397458", border: "1px solid #dcebe3", borderRadius: "20px", boxShadow: "0 0 0 6px #f7faf8" });
         // Static shape from the shared AnimateIcons square-check component (MIT).
         const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-        for (const [key, value] of Object.entries({ width: "30", height: "30", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": "2", "stroke-linecap": "round", "stroke-linejoin": "round" })) svg.setAttribute(key, value);
+        for (const [key, value] of Object.entries({ width: "20", height: "20", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": "2", "stroke-linecap": "round", "stroke-linejoin": "round" })) svg.setAttribute(key, value);
         const box = document.createElementNS("http://www.w3.org/2000/svg", "rect");
         for (const [key, value] of Object.entries({ x: "3", y: "3", width: "18", height: "18", rx: "2" })) box.setAttribute(key, value);
         const tick = document.createElementNS("http://www.w3.org/2000/svg", "path");
         tick.setAttribute("d", "m9 12 2 2 4-4");
         svg.append(box, tick);
         success.append(svg);
-        const eyebrow = document.createElement("p");
-        eyebrow.textContent = preview ? "Completion preview" : "Response received";
-        Object.assign(eyebrow.style, { margin: "0 0 8px", fontSize: "10px", fontWeight: "700", letterSpacing: "0.12em", textTransform: "uppercase", color: "#537260" });
+        const text = document.createElement("div");
         const thanksHeading = document.createElement("h2");
         thanksHeading.textContent = "Thank you!";
         thanksHeading.tabIndex = -1;
-        Object.assign(thanksHeading.style, { margin: "0", fontSize: "32px", lineHeight: "1.2", fontWeight: "800", letterSpacing: "-0.04em" });
         const thanks = document.createElement("p");
         thanks.textContent = preview ? "This is what respondents see after submitting your survey." : "Your response has been submitted.";
-        Object.assign(thanks.style, { margin: "8px 0 0", fontSize: "14px", lineHeight: "1.7", color: "#4b5563" });
-        const appreciation = document.createElement("p");
-        appreciation.textContent = "Your time and perspective make a difference.";
-        Object.assign(appreciation.style, { margin: "4px 0 0", fontSize: "13px", lineHeight: "1.7", color: "#6b7280" });
-        const done = document.createElement("p");
-        done.textContent = preview ? "Preview only. No response was sent." : overlay ? "You’re all done. You can close this survey." : "You’re all done. Thanks for sharing your thoughts.";
-        Object.assign(done.style, { margin: "26px 0 0", paddingTop: "18px", borderTop: "1px solid #f0f1ef", fontSize: "11px", lineHeight: "1.6", color: "#7a807c" });
-        confirmation.append(success, eyebrow, thanksHeading, thanks, appreciation, done);
-        root.append(confirmation, this.renderCompletionBranding(document));
-        root.scrollTop = 0;
+        text.append(thanksHeading, thanks);
+        message.append(success, text);
+        confirmation.append(message);
+        root.append(confirmation, this.renderBranding(true));
+        host.scrollTop = 0;
         thanksHeading.focus({ preventScroll: true });
+        if (!overlay) {
+          thanksHeading.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+        }
       } catch (requestError) {
         if (requestError instanceof PublicSurveyRequestError && requestError.status === 410) {
           completed = true;
@@ -436,9 +444,10 @@ export class SurveyRenderer {
     };
   }
 
-  private renderBranding(): HTMLElement {
+  private renderBranding(completed = false): HTMLElement {
     const footer = this.document.createElement("footer");
     footer.className = "ff-survey-branding";
+    if (completed) footer.setAttribute("aria-label", "Discover FujiFlag");
     const brand = this.document.createElement("div");
     const caption = this.document.createElement("span");
     caption.textContent = "Made with";
@@ -448,10 +457,12 @@ export class SurveyRenderer {
     logo.width = 30;
     logo.height = 22;
     logo.referrerPolicy = "no-referrer";
+    logo.addEventListener("error", () => logo.remove());
     const name = this.document.createElement("strong");
     name.textContent = "FujiFlag";
     const explore = this.document.createElement("a");
-    explore.href = "https://fujiflag.com/?utm_source=survey&utm_medium=referral&utm_campaign=survey_footer";
+    const campaign = completed ? "survey_thank_you" : "survey_footer";
+    explore.href = `https://fujiflag.com/?utm_source=survey&utm_medium=referral&utm_campaign=${campaign}`;
     explore.target = "_blank";
     explore.rel = "noopener noreferrer";
     explore.setAttribute("aria-label", "Explore more with FujiFlag (opens in a new tab)");
@@ -459,55 +470,6 @@ export class SurveyRenderer {
     brand.append(caption, logo, name);
     footer.append(brand, explore);
     return footer;
-  }
-
-  private renderCompletionBranding(document: Document): HTMLElement {
-    const section = document.createElement("footer");
-    section.setAttribute("aria-label", "Discover FujiFlag");
-    Object.assign(section.style, { padding: "32px 24px", borderTop: "1px solid #e9dfd5", background: "#f5eee7", textAlign: "left", color: "#2b2d2b", fontFamily: "ui-sans-serif, system-ui, sans-serif" });
-    const brand = document.createElement("div");
-    Object.assign(brand.style, { display: "flex", alignItems: "center", gap: "10px" });
-    const logo = document.createElement("img");
-    logo.src = "https://fujiflag.com/logo-coloured-compact.webp";
-    logo.alt = "";
-    logo.width = 48;
-    logo.height = 36;
-    logo.referrerPolicy = "no-referrer";
-    logo.style.objectFit = "contain";
-    logo.addEventListener("error", () => logo.remove());
-    const name = document.createElement("span");
-    name.textContent = "FujiFlag";
-    Object.assign(name.style, { fontSize: "22px", fontWeight: "800", letterSpacing: "-0.04em" });
-    brand.append(logo, name);
-    const heading = document.createElement("h3");
-    heading.textContent = "Better products start with listening.";
-    Object.assign(heading.style, { maxWidth: "400px", margin: "20px 0 0", fontSize: "28px", lineHeight: "1.2", letterSpacing: "-0.035em" });
-    const description = document.createElement("p");
-    description.textContent = "Collect feedback, control releases, and fine-tune your app. Bring it all together with FujiFlag.";
-    Object.assign(description.style, { maxWidth: "420px", margin: "12px 0 0", fontSize: "13px", lineHeight: "1.8", color: "#6c645e" });
-    const link = document.createElement("a");
-    link.textContent = "Explore more";
-    link.href = "https://fujiflag.com/?utm_source=survey&utm_medium=referral&utm_campaign=survey_thank_you";
-    link.target = "_blank";
-    link.rel = "noopener noreferrer";
-    link.setAttribute("aria-label", "Explore more with FujiFlag (opens in a new tab)");
-    Object.assign(link.style, { display: "inline-flex", alignItems: "center", minHeight: "40px", marginTop: "22px", padding: "0 20px", borderRadius: "8px", background: "#E4724F", color: "#ffffff", fontSize: "13px", fontWeight: "600", textDecoration: "none", outlineOffset: "3px" });
-    const highlights = document.createElement("dl");
-    Object.assign(highlights.style, { display: "grid", gap: "20px", margin: "28px 0 0" });
-    for (const [title, detail] of [["Surveys", "Hear what matters to your users."], ["Feature flags", "Roll out changes at your own pace."], ["Experimentation", "Test ideas and learn what works."]]) {
-      const item = document.createElement("div");
-      Object.assign(item.style, { paddingLeft: "16px", borderLeft: "2px solid #d6ae96" });
-      const label = document.createElement("dt");
-      label.textContent = title;
-      Object.assign(label.style, { fontSize: "14px", fontWeight: "700" });
-      const detailText = document.createElement("dd");
-      detailText.textContent = detail;
-      Object.assign(detailText.style, { margin: "5px 0 0", fontSize: "12px", lineHeight: "1.7", color: "#6c645e" });
-      item.append(label, detailText);
-      highlights.append(item);
-    }
-    section.append(brand, heading, description, link, highlights);
-    return section;
   }
 
   private openImagePreview(source: string, label: string, opener: HTMLButtonElement): void {
