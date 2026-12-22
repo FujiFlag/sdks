@@ -177,19 +177,72 @@ export const surveyStyles = `
 [data-fujiflag-progress-fill] { transition: transform 600ms cubic-bezier(.22, 1, .36, 1); }
 @media (prefers-reduced-motion: reduce) { [data-fujiflag-progress-fill] { transition: none; } }
 .ff-survey-completed {
+  padding: 16px;
+}
+.ff-survey-completed:has(.ff-survey-close) .ff-survey-preview-toolbar {
+  padding-inline-end: 24px;
+}
+.ff-survey-confirmation { text-align: center; }
+.ff-survey-confirmation > [data-company-brand] { justify-content: center; }
+.ff-survey-completed:has(.ff-survey-close) .ff-survey-confirmation > [data-company-brand] {
+  padding-inline: 24px;
+}
+.ff-survey-confirmation-message {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.ff-survey-confirmation-icon {
+  display: grid;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border-radius: 10px;
+  background: #edf6f0;
+  color: #397458;
+}
+.ff-survey-confirmation h2 {
+  font-size: 18px;
+  line-height: 1.35;
+  font-weight: 700;
+  outline: none;
+}
+.ff-survey-confirmation p {
+  margin-top: 2px;
+  color: #4b5563;
+}
+.ff-survey-completed .ff-survey-branding {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  margin-top: 12px;
+  padding: 12px 0 0;
+  font-size: 11px;
+}
+.ff-survey-completed .ff-survey-branding > div {
+  gap: 5px;
   margin: 0;
-  padding: 0;
-  text-align: center;
-  background: transparent;
-  box-shadow: none;
-  font-family: ui-sans-serif, system-ui, sans-serif;
+}
+.ff-survey-completed .ff-survey-branding img { width: 18px; height: auto; }
+.ff-survey-completed .ff-survey-branding strong { font-size: inherit; }
+.ff-survey-completed .ff-survey-branding a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .ff-survey-preview-toolbar {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: 8px;
-  padding: 8px 40px 8px 20px;
+  margin-bottom: 12px;
   font-size: 12px;
   color: #6b7280;
 }
